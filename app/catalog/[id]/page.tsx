@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getGame } from "../../data/games";
+import { getGameBySlug } from "../../lib/games";
 
 // Типизируем параметры динамического маршрута.
 type GamePageProps = {
@@ -14,8 +14,8 @@ type GamePageProps = {
 export default async function GamePage({ params }: GamePageProps) {
   // Получаем id из параметров динамического маршрута.
   const { id } = await params;
-  // Ищем объект с идентификатором из URL.
-  const game = getGame(id);
+  // Ищем игру в базе по slug из URL.
+  const game = await getGameBySlug(id);
 
   if (!game) {
     // Показываем стандартную страницу 404, если объект не найден.

@@ -3,14 +3,50 @@
 "use client";
 
 import Link from "next/link";
-import { games } from "../data/games";
+import { useEffect, useState } from "react";
+import type { GameDTO } from "../lib/dto";
 import { useAuth } from "../providers/AuthProvider";
-import { useWishlist } from "../providers/WishlistProvider";
+import FavoriteButton from "../ui/FavoriteButton";
 
 // Объявляем основной компонент этого файла.
 export default function CabinetPage() {
-  const { user, loading, logout } = useAuth();
-  const { ids, loading: wishlistLoading, toggle } = useWishlist();
+  const { user, loading, logout, refresh } = useAuth();
+  const [games, setGames] = useState<GameDTO[]>([]);
+  const [wishlistLoading, setWishlistLoading] = useState(true);
+
+  // Загружаем каталог с серверным полем isFavorite.
+  useEffect(() => {
+    if (loading || !user) return;
+
+    const controller = new AbortController();
+
+    async function load() {
+      setWishlistLoading(true);
+      try {
+        const response = await fetch("/api/games", {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
+
+        if (response.status === 401) {
+          await refresh();
+          return;
+        }
+        if (!response.ok) throw new Error("Не удалось загрузить вишлист");
+
+        const payload = (await response.json()) as { games: GameDTO[] };
+        if (!controller.signal.aborted) setGames(payload.games);
+      } catch {
+        // Оставляем прежнее состояние: сетевая ошибка не ломает UI.
+      } finally {
+        if (!controller.signal.aborted) setWishlistLoading(false);
+      }
+    }
+
+    void load();
+    return () => controller.abort();
+  }, [loading, user, refresh]);
 
   // Пока сервер отвечает на /api/auth/me, не показываем ложного гостя.
   if (loading) {
@@ -35,8 +71,8 @@ export default function CabinetPage() {
     );
   }
 
-  // Отбираем из каталога игры, добавленные в вишлист.
-  const wishlistGames = games.filter((game) => ids.has(game.id));
+  // Отбираем игры каталога, добавленные в вишлист на сервере.
+  const wishlistGames = games.filter((game) => game.isFavorite);
 
   // Для пользователя выводим его данные и кнопку выхода.
   return (
@@ -56,8 +92,7 @@ export default function CabinetPage() {
           <p>Загружаем избранное…</p>
         ) : wishlistGames.length === 0 ? (
           <p>
-            Вишлист пуст.{" "}
-            <Link href="/catalog">Добавьте игры в каталоге</Link>.
+            Вишлист пуст. <Link href="/catalog">Добавьте игры в каталоге</Link>.
           </p>
         ) : (
           <>
@@ -69,18 +104,25 @@ export default function CabinetPage() {
               {wishlistGames.map((game) => (
                 <li className="wishlist-item" key={game.id}>
                   <span className="wishlist-item__info">
-                    <Link href={`/catalog/${game.id}`}>{game.title}</Link>
+                    <Link href={`/catalog/${game.slug}`}>{game.title}</Link>
                     <small>
                       {game.genre} · {game.platform} · {game.price} ₽
                     </small>
                   </span>
-                  <button
-                    className="wishlist-btn"
-                    type="button"
-                    onClick={() => void toggle(game.id)}
-                  >
-                    Убрать
-                  </button>
+                  <FavoriteButton
+                    gameId={game.slug}
+                    title={game.title}
+                    isFavorite={game.isFavorite}
+                    onChange={(next) =>
+                      setGames((current) =>
+                        current.map((item) =>
+                          item.id === game.id
+                            ? { ...item, isFavorite: next }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
                 </li>
               ))}
             </ul>

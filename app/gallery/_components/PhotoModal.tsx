@@ -11,16 +11,17 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import type { GameDTO } from "@/app/lib/dto";
+import FavoriteButton from "@/app/ui/FavoriteButton";
 import { useAuth } from "../../providers/AuthProvider";
-import { useWishlist } from "../../providers/WishlistProvider";
-import type { Game } from "../../data/games";
 import styles from "./PhotoModal.module.css";
 
 // Типизируем входные свойства компонента.
 type PhotoModalProps = {
-  game: Game;
+  game: GameDTO;
   onClose: () => void;
   returnFocusTo: HTMLElement | null;
+  onFavoriteChange: (next: boolean) => void;
 };
 
 // Собираем селектор элементов, которые могут получать фокус.
@@ -38,9 +39,9 @@ export default function PhotoModal({
   game,
   onClose,
   returnFocusTo,
+  onFavoriteChange,
 }: PhotoModalProps) {
-  const { user } = useAuth();
-  const { has, toggle } = useWishlist();
+  const { status } = useAuth();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -143,33 +144,21 @@ export default function PhotoModal({
         <h3>Действия</h3>
         {/* Строка действий переносится, а на узком экране занимает всю ширину. */}
         <div className={styles.actions}>
-          <Link className={styles.actionLink} href={`/catalog/${game.id}`}>
+          <Link className={styles.actionLink} href={`/catalog/${game.slug}`}>
             Страница игры в каталоге
           </Link>
 
-          {user ? (
-            <button
-              className={
-                has(game.id)
-                  ? `${styles.favorite} ${styles.favoriteActive}`
-                  : styles.favorite
-              }
-              type="button"
-              aria-pressed={has(game.id)}
-              onClick={() => void toggle(game.id)}
-            >
-              {has(game.id)
-                ? "Удалить из избранного"
-                : "Добавить в избранное"}
-            </button>
-          ) : (
-            <Link className={styles.actionLink} href="/auth/login">
-              Войдите, чтобы использовать избранное
-            </Link>
-          )}
+          <FavoriteButton
+            gameId={game.slug}
+            title={game.title}
+            isFavorite={game.isFavorite}
+            onChange={onFavoriteChange}
+            className={styles.favorite}
+            activeClassName={styles.favoriteActive}
+          />
         </div>
 
-        {user ? (
+        {status === "authenticated" ? (
           <p className={styles.note}>
             Избранное сохраняется в базе данных и доступно после перезагрузки.
           </p>

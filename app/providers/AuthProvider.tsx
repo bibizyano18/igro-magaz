@@ -33,11 +33,17 @@ export type RegistrationPayload = {
   confirmPassword: string;
 };
 
+// Состояние сессии: до ответа /api/auth/me пользователь ещё не известен.
+export type AuthStatus = "loading" | "authenticated" | "guest";
+
 // Задаём контракт данных и функций контекста.
 type AuthContextValue = {
   user: SessionUser | null;
-  // Пока true, запрос /api/auth/me ещё не завершён.
+  status: AuthStatus;
+  // Оставлено для существующих компонентов: равно status === "loading".
   loading: boolean;
+  // Повторно читает сессию с сервера, например после ответа 401.
+  refresh: () => Promise<void>;
   login: (email: string, password: string) => Promise<AuthActionResult>;
   register: (payload: RegistrationPayload) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
@@ -64,37 +70,52 @@ export default function AuthProvider({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<AuthStatus>("loading");
+
+  // Читаем серверную cookie через /api/auth/me, не трогая её на клиенте.
+  const fetchCurrentUser = useCallback(async (): Promise<SessionUser | null> => {
+    const response = await fetch("/api/auth/me", {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+
+    if (!response.ok) return null;
+
+    const data = await readJson(response);
+    return (data.user as SessionUser | null) ?? null;
+  }, []);
+
+  // Синхронизируем UI с текущей серверной сессией после 401 или входа.
+  const refresh = useCallback(async () => {
+    const currentUser = await fetchCurrentUser();
+    setUser(currentUser);
+    setStatus(currentUser ? "authenticated" : "guest");
+  }, [fetchCurrentUser]);
 
   // При первом рендере восстанавливаем сессию из httpOnly cookie.
   useEffect(() => {
     let cancelled = false;
 
     async function restore() {
-      try {
-        const response = await fetch("/api/auth/me");
-        const data = await readJson(response);
-        if (!cancelled) {
-          setUser((data.user as SessionUser | null) ?? null);
-        }
-      } catch {
-        // Сетевая ошибка приравнивается к гостевому состоянию.
-        if (!cancelled) setUser(null);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      // Сетевая ошибка приравнивается к гостевому состоянию.
+      const currentUser = await fetchCurrentUser().catch(() => null);
+      if (cancelled) return;
+
+      setUser(currentUser);
+      setStatus(currentUser ? "authenticated" : "guest");
     }
 
     void restore();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fetchCurrentUser]);
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({ email, password }),
     });
     const data = await readJson(response);
@@ -108,7 +129,9 @@ export default function AuthProvider({
       };
     }
 
-    setUser((data.user as SessionUser | null) ?? null);
+    const currentUser = (data.user as SessionUser | null) ?? null;
+    setUser(currentUser);
+    setStatus(currentUser ? "authenticated" : "guest");
     return { ok: true, errors: [] };
   }, []);
 
@@ -116,6 +139,7 @@ export default function AuthProvider({
     const response = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify(payload),
     });
     const data = await readJson(response);
@@ -129,20 +153,34 @@ export default function AuthProvider({
       };
     }
 
-    setUser((data.user as SessionUser | null) ?? null);
+    const currentUser = (data.user as SessionUser | null) ?? null;
+    setUser(currentUser);
+    setStatus(currentUser ? "authenticated" : "guest");
     return { ok: true, errors: [] };
   }, []);
 
   const logout = useCallback(async () => {
     // Сервер очищает cookie; локальное состояние сбрасываем всегда.
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    }).catch(() => undefined);
     setUser(null);
+    setStatus("guest");
   }, []);
 
   // Мемоизируем объект контекста до изменения его зависимостей.
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({
+      user,
+      status,
+      loading: status === "loading",
+      refresh,
+      login,
+      register,
+      logout,
+    }),
+    [user, status, refresh, login, register, logout],
   );
 
   // Возвращаем JSX-разметку, которую React выведет на странице.

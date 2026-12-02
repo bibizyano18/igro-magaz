@@ -1,5 +1,5 @@
-// Описывает одну предметную сущность (игра) и учебный набор данных.
-// Это не база данных: в лабораторных № 5–6 массив заменят модели Prisma.
+// Учебный набор данных для prisma/seed.ts.
+// Это не источник данных для страниц: каталог читается через /api/games.
 
 export type Game = {
   id: string;
@@ -61,8 +61,3 @@ export const games: Game[] = [
     longitude: 37.4926,
   },
 ];
-
-// Поиск объекта по id (используется динамической страницей).
-export function getGame(id: string): Game | undefined {
-  return games.find((game) => game.id === id);
-}

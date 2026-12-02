@@ -8,6 +8,18 @@
   margin-top: clamp(1.25rem, 4vw, 2rem);
 }
 
+/* Объединяет карточку и её серверное действие вишлиста. */
+.cardItem {
+  display: grid;
+  align-content: start;
+  gap: clamp(0.5rem, 2vw, 0.75rem);
+}
+
+/* Размещаем кнопку вишлиста под карточкой, не вкладывая кнопки друг в друга. */
+.cardFooter {
+  padding: 0 clamp(0.9rem, 3vw, 1.2rem) clamp(0.9rem, 3vw, 1.2rem);
+}
+
 /* Оформляем интерактивную карточку магазина. */
 .card {
   display: grid;

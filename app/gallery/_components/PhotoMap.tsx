@@ -3,7 +3,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Game } from "../../data/games";
+import type { GameDTO } from "@/app/lib/dto";
 import styles from "./PhotoMap.module.css";
 
 // Координаты представлены парой широты и долготы.
@@ -116,8 +116,8 @@ export default function PhotoMap({
   games,
   onSelect,
 }: {
-  games: Game[];
-  onSelect: (game: Game) => void;
+  games: GameDTO[];
+  onSelect: (game: GameDTO) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Статус задаём лениво: публичная переменная окружения известна уже при сборке.
