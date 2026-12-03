@@ -10,9 +10,19 @@ import { validateRegistration } from "@/app/lib/validation";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  let body: unknown;
+
   try {
-    // Читаем непроверенное тело запроса.
-    const body = await request.json();
+    // Некорректный JSON является ошибкой запроса, а не сбоем сервера.
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { errors: ["Некорректное тело запроса"] },
+      { status: 400 },
+    );
+  }
+
+  try {
     const validation = validateRegistration(body);
 
     // Возвращаем ошибки клиента без обращения к базе.

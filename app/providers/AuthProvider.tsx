@@ -160,11 +160,17 @@ export default function AuthProvider({
   }, []);
 
   const logout = useCallback(async () => {
-    // Сервер очищает cookie; локальное состояние сбрасываем всегда.
-    await fetch("/api/auth/logout", {
+    const response = await fetch("/api/auth/logout", {
       method: "POST",
       credentials: "same-origin",
-    }).catch(() => undefined);
+    });
+
+    if (!response.ok) {
+      const data = await readJson(response);
+      throw new Error(toErrors(data)[0] ?? "Не удалось выйти");
+    }
+
+    // Очищаем локальное состояние только после подтверждения сервера.
     setUser(null);
     setStatus("guest");
   }, []);

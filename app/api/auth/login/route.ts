@@ -9,9 +9,19 @@ import { normalizeEmail } from "@/app/lib/validation";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  let body: Record<string, unknown>;
+
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { errors: ["Некорректное тело запроса"] },
+      { status: 400 },
+    );
+  }
+
   try {
     // Нормализуем email и приводим пароль к строке.
-    const body = (await request.json()) as Record<string, unknown>;
     const email = normalizeEmail(body.email);
     const password = String(body.password ?? "");
 

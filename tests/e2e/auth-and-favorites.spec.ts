@@ -48,9 +48,9 @@ test("пользователь регистрируется и сохраняе�
     page.getByRole("button", { name: `Убрать из вишлиста: ${gameTitle}` }),
   ).toBeVisible();
 
-  // Завершаем сессию через тот же browser context.
-  await page.request.post("/api/auth/logout");
-  await page.reload();
+  // Завершаем сессию через реальную кнопку пользовательского меню.
+  await page.getByRole("button", { name: "Открыть меню" }).click();
+  await page.getByRole("button", { name: "Выйти" }).click();
   await expect(
     page.getByRole("link", { name: "Войдите, чтобы вести вишлист" }).first(),
   ).toBeVisible();

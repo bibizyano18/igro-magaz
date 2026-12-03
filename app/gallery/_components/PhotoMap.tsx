@@ -8,6 +8,7 @@ import styles from "./PhotoMap.module.css";
 
 // Координаты представлены парой широты и долготы.
 type Coordinates = [number, number];
+type Bounds = [Coordinates, Coordinates];
 
 type YandexPlacemark = {
   events: {
@@ -22,7 +23,12 @@ type YandexMap = {
   };
   geoObjects: {
     add: (placemark: YandexPlacemark) => void;
+    getBounds: () => Bounds | null;
   };
+  setBounds: (
+    bounds: Bounds,
+    options: { checkZoomRange: boolean; zoomMargin: number },
+  ) => void;
   destroy: () => void;
 };
 
@@ -158,6 +164,12 @@ export default function PhotoMap({
         placemark.events.add("click", () => onSelect(game));
         map.geoObjects.add(placemark);
       });
+
+      // Подбираем область так, чтобы все магазины были видны одновременно.
+      const bounds = map.geoObjects.getBounds();
+      if (bounds) {
+        map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 48 });
+      }
 
       nameCopyrightLink(containerRef.current);
       setStatus("ready");
